@@ -1,18 +1,29 @@
 // Shared helpers. Files starting with "_" are not turned into API routes by Vercel.
 const crypto = require('crypto');
-const { MongoClient } = require('mongodb');
+const { Pool } = require('pg');
 
-const URI = process.env.MONGODB_URI;
-const DB_NAME = process.env.MONGODB_DB || 'cricket';
+// Neon (Vercel Marketplace) sets DATABASE_URL / POSTGRES_URL automatically. Any Postgres URL works.
+const URL_ = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const local = /@(localhost|127\.0\.0\.1)[:/]/.test(URL_ || '');
 
-// Re-use one connection across requests (Vercel keeps warm functions alive).
-let clientPromise = global._cricketMongo;
-function tournaments() {
-  if (!URI) return null;
-  if (!clientPromise) {
-    clientPromise = global._cricketMongo = new MongoClient(URI, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 }).connect();
+// Re-use one pool across requests (Vercel keeps warm functions alive).
+let ready = global._cricketPg;
+function db() {
+  if (!URL_) return null;
+  if (!ready) {
+    const pool = new Pool({ connectionString: URL_, max: 3, ssl: local ? false : { rejectUnauthorized: false } });
+    ready = global._cricketPg = pool
+      .query(`CREATE TABLE IF NOT EXISTS tournaments (
+        id      TEXT PRIMARY KEY,
+        name    TEXT NOT NULL,
+        data    JSONB NOT NULL,
+        updated BIGINT NOT NULL,
+        created BIGINT NOT NULL
+      )`)
+      .then(() => pool)
+      .catch((e) => { global._cricketPg = ready = null; throw e; });
   }
-  return clientPromise.then((c) => c.db(DB_NAME).collection('tournaments'));
+  return ready;
 }
 
 const secret = () => process.env.ADMIN_PASSWORD || '';
@@ -27,4 +38,4 @@ function checkToken(req) {
   return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
 }
 const body = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {});
-module.exports = { tournaments, configured: () => !!URI, secret, makeToken, checkToken, body };
+module.exports = { db, configured: () => !!URL_, secret, makeToken, checkToken, body };

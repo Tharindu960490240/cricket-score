@@ -299,7 +299,7 @@ function sharePanel(){
       <a class="link" href="${esc(pl)}" target="_blank" rel="noopener">Open the live scores page</a></div>`;
   }
   return `<div class="panel"><h2>Live scores</h2>
-    <p class="note">${cloud==='nostore'?'The online database is not connected yet, so these pages only work on this device. ':'Here these pages only work on this device. Once it is on Vercel with MongoDB, anyone with the link can watch. '}</p>
+    <p class="note">${cloud==='nostore'?'The online database is not connected yet, so these pages only work on this device. ':'Here these pages only work on this device. Once it is on Vercel with its database, anyone with the link can watch. '}</p>
     <div class="grid2"><button class="btn ghost sm" id="goLive">Live scores page</button><button class="btn ghost sm" id="goTv">Big screen</button></div></div>`;
 }
 function renderHome(){

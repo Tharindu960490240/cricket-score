@@ -19,36 +19,31 @@ Live cricket scoring for friendly and club tournaments.
     *Wrong player* (moves the runs and balls to the right person).
   - **Players** – add a late arrival, rename someone, or take out someone who hasn't batted or bowled.
   - **Wicket** – the fielder can be picked by tapping their name.
-- **MongoDB** replaces Upstash Redis for online storage.
+- **Postgres** (Neon on Vercel) replaces Upstash Redis for online storage.
 
-## Deploy on Vercel with MongoDB Atlas (free)
+## Deploy on Vercel with Postgres (Neon, free)
 
-### 1. Create the database
-1. Go to **mongodb.com/cloud/atlas** and sign up (free).
-2. Create a cluster and choose the **free M0** plan. Pick the AWS **Sydney (ap-southeast-2)** region.
-3. **Database Access** → **Add New Database User** → choose a username and password → role
-   *Read and write to any database*.
-4. **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`).
-   Vercel's servers don't have fixed addresses, so this is needed.
-5. **Database** → **Connect** → **Drivers** → copy the connection string. It looks like:
-   `mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority`
-   Replace `PASSWORD` with the password from step 3.
+### 1. Add the database
+1. Open your project on **vercel.com** → **Storage** → **Create Database** (or **Marketplace**).
+2. Choose **Neon** (Serverless Postgres) → free plan → region **Sydney** if offered.
+3. Connect it to this project with all environments ticked. Vercel adds `DATABASE_URL`
+   (and `POSTGRES_URL`) to the project's environment variables for you.
 
-### 2. Set up Vercel
-1. Put this folder in a GitHub repository (or run `npx vercel` inside it).
-2. vercel.com → **Add New → Project** → import it → **Deploy**.
-3. Project → **Settings → Environment Variables**, add:
-   | Name | Value |
-   |---|---|
-   | `MONGODB_URI` | the connection string from step 1.5 |
-   | `ADMIN_PASSWORD` | a password only the scorer knows |
-   | `MONGODB_DB` | *(optional)* database name, default `cricket` |
-4. **Deployments → Redeploy** so the settings take effect.
-5. You can remove the old Upstash Redis integration from the project once everything works.
+Using another Postgres instead (Supabase, Railway, your own server)? Add its connection string yourself
+as `DATABASE_URL` under **Settings → Environment Variables**. SSL is used automatically.
+
+The app creates its table (`tournaments`) on first use, so there's nothing to set up inside the database.
+
+### 2. Settings and files
+1. **Settings → Environment Variables:** make sure `ADMIN_PASSWORD` is there (a password only the scorer knows).
+2. Upload the new files: push them to your GitHub repository, or run `npx vercel --prod` in the folder.
+3. **Deployments → Redeploy** if you added the database or settings after the last deploy.
+4. Check `https://your-app.vercel.app/api/state` shows `{"index":[],"latest":null}`.
+5. Once everything works you can remove the old **Upstash Redis** database and its `KV_...` variables.
 
 ### Moving your old tournament from Upstash
 Open `/admin` on the **same phone** you scored on before and log in. The tournament saved on that
-phone uploads to MongoDB automatically. For older tournaments, open them on the old version first and use
+phone uploads to Postgres automatically. For older tournaments, open them on the old version first and use
 **Backup → Copy backup**, then **Restore backup** on the new version.
 
 ## On match day
@@ -65,15 +60,15 @@ vercel link
 vercel env pull .env.local
 vercel dev
 ```
-Then open `http://localhost:3000/admin`. This uses the same MongoDB as your live site, so test with a
+Then open `http://localhost:3000/admin`. This uses the same database as your live site, so test with a
 separate test tournament and delete it afterwards. Never upload `.env.local` to GitHub.
 
 ## Files
 - `index.html` – page shell
 - `styles.css` – all styles (Material Design)
 - `app.js` – the app: scoring, live pages and big screen
-- `api/state.js` – read tournaments (public) and save them (admin), stored in MongoDB
+- `api/state.js` – read tournaments (public) and save them (admin), stored in Postgres
 - `api/login.js` – admin password check
-- `api/_lib.js` – MongoDB connection and login tokens
+- `api/_lib.js` – Postgres connection (creates the table) and login tokens
 - `vercel.json` – makes `/admin` and `/tv` open the app
-- `package.json` – installs the MongoDB driver
+- `package.json` – installs the Postgres driver (`pg`)
